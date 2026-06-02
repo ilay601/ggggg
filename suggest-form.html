@@ -1,0 +1,16 @@
+<div class="input-group">
+    <h3 style="margin-bottom: 15px; color: #075e54; text-align: center;">🚀 הצעת טרנד חדש לשכבה</h3>
+    
+    <label style="font-weight: bold; display: block; margin-bottom: 5px;">מי מציע?</label>
+    <input type="text" id="student-name-input" placeholder="השם שלך (למשל: יונתן, איתמר...)" required>
+    
+    <label style="font-weight: bold; display: block; margin-bottom: 5px; margin-top: 15px;">מה הטרנד החם?</label>
+    <input type="text" id="trend-title-input" placeholder="למשל: שיר חדש, אתגר טיקטוק, משפט מצחיק..." required>
+    
+    <div style="margin-top: 20px; display: flex; gap: 10px;">
+        <button onclick="submitNewTrend()">שלח לאישור של עילי</button>
+        <button onclick="switchScreen('feed')" style="background-color: #666;">ביטול</button>
+    </div>
+    
+    <p id="submission-status" style="text-align: center; margin-top: 15px; font-weight: bold; color: #128c7e;"></p>
+</div>

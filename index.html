@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrendControl - השכבה</title>
+    <link rel="stylesheet" href="css/global.css">
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- סרגל עליון קבוע -->
+        <header class="app-header">
+            TrendControl 
+            <!-- הטיל כאן הוא הכפתור הסודי שלך! לחיצה של 3 פעמים תפתח את הניהול -->
+            <span id="secret-trigger" style="cursor: pointer; user-select: none;">🚀</span>
+            <small id="user-status">מחובר כעת למערכת</small>
+        </header>
+
+        <!-- כאן ייטענו המסכים השונים באופן דינמי מהתיקייה screens -->
+        <main id="main-content" class="app-content">
+            טוען את המערכת...
+        </main>
+    </div>
+
+    <!-- חיבור לספריות התקשורת בזמן אמת -->
+    <script src="/socket.io/socket.io.js"></script>
+    
+    <script>
+        const socket = io();
+        let currentScreen = 'feed';
+        let globalData = { currentTrend: {}, pendingTrends: [] };
+        
+        // מנגנון לחיצות סודי
+        let clickCount = 0;
+        document.getElementById('secret-trigger').addEventListener('click', () => {
+            clickCount++;
+            if (clickCount === 3) {
+                clickCount = 0; // איפוס המונה
+                const password = prompt("הכנס קוד גישה סודי למנהל:");
+                if (password === "1234") { // זה הקוד שלך! אתה יכול לשנות אותו למה שבא לך
+                    switchScreen('admin');
+                } else {
+                    alert("קוד שגוי! הגישה נחסמה.");
+                }
+            }
+            // אם לא לחצת 3 פעמים תוך 2 שניות, המונה יתאפס
+            setTimeout(() => { clickCount = 0; }, 2000);
+        });
+
+        // פונקציה שעוברת בין המסכים השונים
+        async function switchScreen(screenName) {
+            currentScreen = screenName;
+            try {
+                let url = '';
+                if(screenName === 'feed') url = 'screens/student-feed.html';
+                if(screenName === 'suggest') url = 'screens/suggest-form.html';
+                if(screenName === 'admin') url = 'screens/admin-panel.html';
+                
+                const res = await fetch(url);
+                const html = await res.text();
+                document.getElementById('main-content').innerHTML = html;
+                
+                // עדכון הנתונים במסך החדש שנטען
+                updateUI();
+            } catch (err) {
+                console.error("שגיאה בטעינת המסך:", err);
+            }
+        }
+
+        // קבלת נתונים ראשוניים מהשרת
+        socket.on('init_data', (data) => {
+            globalData = data;
+            updateUI();
+        });
+
+        // עדכון כשהמנהל (עילי) מאשר טרנד חדש
+        socket.on('trend_updated', (trend) => {
+            globalData.currentTrend = trend;
+            updateUI();
+        });
+
+        // עדכון רשימת ההמתנה של המנהל בזמן אמת
+        socket.on('new_pending_trend', (pendingList) => {
+            globalData.pendingTrends = pendingList;
+            updateUI();
+        });
+
+        // עדכון התצוגה הפיזית על המסכים
+        function updateUI() {
+            const trendBox = document.getElementById('current-trend-box');
+            if (trendBox) {
+                trendBox.innerText = globalData.currentTrend.title;
+                const details = document.getElementById('trend-details');
+                if (details) {
+                    details.innerText = globalData.currentTrend.time ? `הועלה ע"י ${globalData.currentTrend.user} ב-${globalData.currentTrend.time}` : '';
+                }
+            }
+
+            const adminTrend = document.getElementById('admin-current-trend');
+            if (adminTrend) {
+                adminTrend.innerText = globalData.currentTrend.title;
+                
+                const listContainer = document.getElementById('admin-pending-list');
+                if (listContainer) {
+                    if(globalData.pendingTrends.length === 0) {
+                        listContainer.innerHTML = "אין הצעות שממתינות כרגע...";
+                    } else {
+                        listContainer.innerHTML = "";
+                        globalData.pendingTrends.forEach(trend => {
+                            listContainer.innerHTML += `
+                                <div class="pending-box">
+                                    <p><strong>${trend.user}</strong> מציע:</p>
+                                    <div style="font-size:16px; font-weight:bold; margin:5px 0; color:#075e54;">"${trend.title}"</div>
+                                    <div class="admin-actions">
+                                        <button class="btn-approve" onclick="approveTrend(${trend.id})">✅ אשר</button>
+                                        <button class="btn-reject" onclick="rejectTrend(${trend.id})">❌ פסול</button>
+                                    </div>
+                                </div>`;
+                        });
+                    }
+                }
+            }
+        }
+
+        function submitNewTrend() {
+            const user = document.getElementById('student-name-input').value.trim();
+            const title = document.getElementById('trend-title-input').value.trim();
+            if(!user || !title) return alert("חובה למלא את כל השדות!");
+            
+            socket.emit('suggest_trend', { user, title });
+            document.getElementById('submission-status').innerText = "נשלח לאישור של עילי!";
+            setTimeout(() => switchScreen('feed'), 1500);
+        }
+
+        function approveTrend(id) { socket.emit('approve_trend', id); }
+        function rejectTrend(id) { socket.emit('reject_trend', id); }
+
+        switchScreen('feed');
+    </script>
+</body>
+</html>
