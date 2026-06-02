@@ -12,7 +12,7 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 // הגדרת התיקייה הציבורית של המסכים והעיצובים
-app.use(express.static(path.join(__dirname, '../public')));
+app.use(express.static(__dirname, '../public')));
 
 // הפעלת מאזיני האירועים בזמן אמת
 registerSocketEvents(io, trendManager);
